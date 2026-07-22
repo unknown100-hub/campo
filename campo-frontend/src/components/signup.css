@@ -1,0 +1,15 @@
+@import './loginpage.css';
+
+/* Signup-specific visual tweaks */
+.cc-card-wrap { max-width: 420px; }
+
+.cc-eyebrow { color: var(--pine); }
+
+.cc-submit {
+  background: var(--pine);
+  color: var(--chalk);
+  box-shadow: 0 3px 0 rgba(11,50,40,0.35);
+}
+.cc-submit:hover { background: #164a3a; }
+
+.cc-footer a { color: var(--pine); }
