@@ -457,6 +457,15 @@ export default function CampusConnectPrototype() {
   const [query, setQuery] = useState('')
   const [filterKind, setFilterKind] = useState('All')
   const [managingId, setManagingId] = useState(null)
+  const [postForm, setPostForm] = useState({
+    course: '',
+    kind: 'Project',
+    title: '',
+    body: '',
+    skills: '',
+    due: '',
+    spotsTotal: '2',
+  })
 
   const sendRequest = (projectId, message) => {
     setMyRequestStatus((prev) => ({ ...prev, [projectId]: 'pending' }))
@@ -475,6 +484,45 @@ export default function CampusConnectPrototype() {
         : project.accepted
       return { ...project, requests: updatedRequests, accepted }
     }))
+  }
+
+  const handleCreatePost = (event) => {
+    event.preventDefault()
+
+    const course = postForm.course.trim()
+    const title = postForm.title.trim()
+    const body = postForm.body.trim()
+
+    if (!course || !title || !body) return
+
+    const newProject = {
+      id: Date.now(),
+      course,
+      kind: postForm.kind,
+      title,
+      body,
+      skills: postForm.skills
+        .split(',')
+        .map((skill) => skill.trim())
+        .filter(Boolean),
+      spotsTotal: Number(postForm.spotsTotal) || 1,
+      due: postForm.due.trim() || 'Open',
+      owner: ME,
+      accepted: [{ id: ME.id, initials: ME.initials }],
+      requests: [],
+    }
+
+    setProjects((prev) => [newProject, ...prev])
+    setPostForm({
+      course: '',
+      kind: 'Project',
+      title: '',
+      body: '',
+      skills: '',
+      due: '',
+      spotsTotal: '2',
+    })
+    setTab('feed')
   }
 
   const managingProject = projects.find((project) => project.id === managingId)
@@ -576,9 +624,64 @@ export default function CampusConnectPrototype() {
             )}
           </>
         ) : (
-          <div style={{ textAlign: 'center', padding: '60px 0', color: '#8B95A6' }}>
-            <p style={{ fontSize: 14 }}>Posting form omitted in this prototype — see the previous version for that flow.</p>
-          </div>
+          <form onSubmit={handleCreatePost} style={{ background: '#FFFDF8', border: '1px solid #E4DFD1', borderRadius: 8, padding: 24, maxWidth: 640, margin: '0 auto', boxShadow: '0 12px 30px -18px rgba(27,42,74,0.3)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 18 }}>
+              <div>
+                <span style={{ fontSize: 11, fontFamily: 'JetBrains Mono, monospace', color: '#8B95A6', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Create a new post</span>
+                <h2 style={{ fontFamily: 'Fraunces, serif', fontSize: 24, color: '#1B2A4A', margin: '4px 0 0' }}>What do you need help with?</h2>
+              </div>
+              <button type="button" onClick={() => setTab('feed')} style={{ border: '1px solid #E4DFD1', background: 'transparent', color: '#5B6B82', borderRadius: 999, padding: '7px 12px', cursor: 'pointer', fontWeight: 600 }}>
+                Cancel
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gap: 14 }}>
+              <div style={{ display: 'grid', gap: 6 }}>
+                <label style={{ fontSize: 13, fontWeight: 600, color: '#1B2A4A' }} htmlFor="course">Course</label>
+                <input id="course" required value={postForm.course} onChange={(event) => setPostForm((prev) => ({ ...prev, course: event.target.value }))} placeholder="e.g. CS 305" style={{ padding: '9px 12px', borderRadius: 6, border: '1px solid #E4DFD1', fontSize: 14, outline: 'none' }} />
+              </div>
+
+              <div style={{ display: 'grid', gap: 6 }}>
+                <label style={{ fontSize: 13, fontWeight: 600, color: '#1B2A4A' }} htmlFor="kind">Type</label>
+                <select id="kind" value={postForm.kind} onChange={(event) => setPostForm((prev) => ({ ...prev, kind: event.target.value }))} style={{ padding: '9px 12px', borderRadius: 6, border: '1px solid #E4DFD1', fontSize: 14, outline: 'none' }}>
+                  <option value="Project">Project</option>
+                  <option value="Assignment">Assignment</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'grid', gap: 6 }}>
+                <label style={{ fontSize: 13, fontWeight: 600, color: '#1B2A4A' }} htmlFor="title">Title</label>
+                <input id="title" required value={postForm.title} onChange={(event) => setPostForm((prev) => ({ ...prev, title: event.target.value }))} placeholder="What are you working on?" style={{ padding: '9px 12px', borderRadius: 6, border: '1px solid #E4DFD1', fontSize: 14, outline: 'none' }} />
+              </div>
+
+              <div style={{ display: 'grid', gap: 6 }}>
+                <label style={{ fontSize: 13, fontWeight: 600, color: '#1B2A4A' }} htmlFor="body">Details</label>
+                <textarea id="body" required rows={4} value={postForm.body} onChange={(event) => setPostForm((prev) => ({ ...prev, body: event.target.value }))} placeholder="Describe the help you need, the timeline, and who would be a great fit." style={{ padding: '9px 12px', borderRadius: 6, border: '1px solid #E4DFD1', fontSize: 14, outline: 'none', resize: 'vertical' }} />
+              </div>
+
+              <div style={{ display: 'grid', gap: 6 }}>
+                <label style={{ fontSize: 13, fontWeight: 600, color: '#1B2A4A' }} htmlFor="skills">Skills needed (comma separated)</label>
+                <input id="skills" value={postForm.skills} onChange={(event) => setPostForm((prev) => ({ ...prev, skills: event.target.value }))} placeholder="Python, UI Design, Research" style={{ padding: '9px 12px', borderRadius: 6, border: '1px solid #E4DFD1', fontSize: 14, outline: 'none' }} />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: '#1B2A4A' }} htmlFor="due">Deadline</label>
+                  <input id="due" value={postForm.due} onChange={(event) => setPostForm((prev) => ({ ...prev, due: event.target.value }))} placeholder="Due in 3 days" style={{ padding: '9px 12px', borderRadius: 6, border: '1px solid #E4DFD1', fontSize: 14, outline: 'none' }} />
+                </div>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: '#1B2A4A' }} htmlFor="spots">Spots</label>
+                  <input id="spots" type="number" min="1" value={postForm.spotsTotal} onChange={(event) => setPostForm((prev) => ({ ...prev, spotsTotal: event.target.value }))} style={{ padding: '9px 12px', borderRadius: 6, border: '1px solid #E4DFD1', fontSize: 14, outline: 'none' }} />
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20 }}>
+              <button type="submit" style={{ border: 'none', background: '#1B2A4A', color: '#F7F5F0', borderRadius: 999, padding: '10px 16px', cursor: 'pointer', fontWeight: 700 }}>
+                Publish post
+              </button>
+            </div>
+          </form>
         )}
       </div>
     </div>
