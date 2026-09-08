@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import '../components/loginpage.css'
 
 /**
@@ -50,10 +50,6 @@ export default function LoginPage({ onSubmit, onGoogleSignIn, onSsoSignIn, initi
       setSubmitting(false)
     }
   }
-
-  useEffect(() => {
-    if (initialEmail) setEmail(initialEmail)
-  }, [initialEmail])
 
   return (
     <div className="cc-page">

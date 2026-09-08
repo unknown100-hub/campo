@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { io } from 'socket.io-client'
 import {
   Pin,
   Search,
@@ -245,6 +246,81 @@ function RequestBox({ onCancel, onSend }) {
   )
 }
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000'
+
+function ChatPanel({ user }) {
+  const roomId = 'general'
+  const socketRef = useRef(null)
+  const [messages, setMessages] = useState([])
+  const [text, setText] = useState('')
+  const [status, setStatus] = useState('Connecting…')
+
+  useEffect(() => {
+    let active = true
+    fetch(`${API_URL}/messages/${roomId}`, { headers: { Authorization: `Bearer ${user.token}` } })
+      .then(async (response) => {
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.message || 'Unable to load messages.')
+        if (active) setMessages(data.messages || [])
+      })
+      .catch((error) => active && setStatus(error.message))
+
+    const socket = io(SOCKET_URL, { auth: { token: user.token } })
+    socketRef.current = socket
+    socket.on('connect', () => {
+      socket.emit('chat:join', { roomId }, (result) => {
+        if (active) setStatus(result.ok ? 'Connected' : result.message)
+      })
+    })
+    socket.on('connect_error', () => active && setStatus('Chat server is unavailable.'))
+    socket.on('chat:message', (message) => {
+      if (message.roomId === roomId && active) {
+        setMessages((current) => current.some((item) => item._id === message._id) ? current : [...current, message])
+      }
+    })
+
+    return () => {
+      active = false
+      socket.disconnect()
+    }
+  }, [roomId, user.token])
+
+  function sendMessage(event) {
+    event.preventDefault()
+    const trimmed = text.trim()
+    if (!trimmed || !socketRef.current?.connected) return
+
+    socketRef.current.emit('chat:send', { roomId, text: trimmed }, (result) => {
+      if (!result.ok) setStatus(result.message)
+    })
+    setText('')
+  }
+
+  return (
+    <section style={{ maxWidth: 720, margin: '0 auto', background: '#FFFDF8', border: '1px solid #E4DFD1', borderRadius: 8, overflow: 'hidden', boxShadow: '0 12px 30px -18px rgba(27,42,74,0.3)' }}>
+      <header style={{ padding: '18px 20px', background: '#1B2A4A', color: '#F7F5F0', display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+        <div><h1 style={{ fontFamily: 'Fraunces, serif', fontSize: 22, margin: 0 }}>Community chat</h1><span style={{ fontSize: 12, color: '#B8C0D0' }}>General room</span></div>
+        <span style={{ alignSelf: 'center', fontSize: 12, color: status === 'Connected' ? '#A9C59E' : '#E8A33D' }}>{status}</span>
+      </header>
+      <div style={{ height: 360, overflowY: 'auto', padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {messages.length === 0 && <p style={{ color: '#8B95A6', textAlign: 'center', margin: 'auto' }}>No messages yet. Start the conversation.</p>}
+        {messages.map((message) => {
+          const mine = String(message.sender?._id || message.sender) === String(user.id)
+          return <div key={message._id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '75%' }}>
+            <div style={{ fontSize: 11, color: '#8B95A6', marginBottom: 3 }}>{mine ? 'You' : message.sender?.name || 'Campus member'}</div>
+            <div style={{ background: mine ? '#1B2A4A' : '#F0EDE5', color: mine ? '#FFFDF8' : '#1B2A4A', padding: '9px 12px', borderRadius: 12, lineHeight: 1.4 }}>{message.text}</div>
+          </div>
+        })}
+      </div>
+      <form onSubmit={sendMessage} style={{ display: 'flex', gap: 8, padding: 14, borderTop: '1px solid #E4DFD1' }}>
+        <input value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} placeholder="Write a message…" style={{ flex: 1, border: '1px solid #E4DFD1', borderRadius: 999, padding: '10px 14px', fontSize: 14, outline: 'none' }} />
+        <button type="submit" disabled={!text.trim() || status !== 'Connected'} style={{ border: 'none', borderRadius: 999, padding: '10px 16px', background: '#E8A33D', color: '#1B2A4A', fontWeight: 700, cursor: 'pointer' }}>Send</button>
+      </form>
+    </section>
+  )
+}
+
 function ProjectCard({ project, myStatus, onSendRequest, onManage }) {
   const [requesting, setRequesting] = useState(false)
   const isOwner = project.owner.id === ME.id
@@ -450,7 +526,7 @@ function ManagePanel({ project, onDecide, onClose }) {
   )
 }
 
-export default function CampusConnectPrototype() {
+export default function CampusConnectPrototype({ user }) {
   const [projects, setProjects] = useState(SEED_PROJECTS)
   const [myRequestStatus, setMyRequestStatus] = useState({})
   const [tab, setTab] = useState('feed')
@@ -558,7 +634,7 @@ export default function CampusConnectPrototype() {
             <span style={{ fontFamily: 'Fraunces, serif', fontWeight: 700, fontSize: 19, color: '#F7F5F0' }}>Campus Connect</span>
           </div>
           <nav style={{ display: 'flex', gap: 4, marginLeft: 12 }}>
-            {[{ id: 'feed', label: 'Board' }, { id: 'post', label: 'Post' }].map((tabOption) => (
+            {[{ id: 'feed', label: 'Board' }, { id: 'post', label: 'Post' }, { id: 'chat', label: 'Chat' }].map((tabOption) => (
               <button key={tabOption.id} onClick={() => setTab(tabOption.id)} style={{
                 background: tab === tabOption.id ? 'rgba(232,163,61,0.18)' : 'transparent',
                 color: tab === tabOption.id ? '#E8A33D' : '#B8C0D0', border: 'none', padding: '7px 14px',
@@ -623,6 +699,8 @@ export default function CampusConnectPrototype() {
               </div>
             )}
           </>
+        ) : tab === 'chat' ? (
+          <ChatPanel user={user} />
         ) : (
           <form onSubmit={handleCreatePost} style={{ background: '#FFFDF8', border: '1px solid #E4DFD1', borderRadius: 8, padding: 24, maxWidth: 640, margin: '0 auto', boxShadow: '0 12px 30px -18px rgba(27,42,74,0.3)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 18 }}>
